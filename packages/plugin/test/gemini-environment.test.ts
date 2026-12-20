@@ -1,5 +1,5 @@
 import { sep } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { McpComponent } from '@kirkchinese/harness-forge-core'
 import { mcpClientConfig } from '../src/mcp/mount.js'
 import { expandGeminiEnvironment, geminiLoaderVariable, redactedEnvironment } from '../src/shared/gemini-environment.js'
@@ -38,6 +38,12 @@ describe('the environment a Gemini CLI server reads', () => {
 })
 
 describe('a Gemini CLI server mounted in DSH', () => {
+  // A GitHub Actions run (`GITHUB_SHA`) makes Gemini CLI redact all but the always-allowed variables (tested above).
+  beforeEach(() => {
+    vi.stubEnv('GITHUB_SHA', '')
+    vi.stubEnv('SURFACE', '')
+  })
+
   const vars = { pluginRoot: '/ext', dataDir: '/data', projectDir: '/work', dialect: 'gemini-cli' as const }
   const server = (overrides: Partial<McpComponent>): McpComponent => ({ id: 'gemini-cli:x:mcp:s', kind: 'mcp', name: 's', ...overrides }) as McpComponent
 
