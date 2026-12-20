@@ -105,6 +105,13 @@ export interface PartContract {
   readonly environment?: true
   /** Whether `${/}` expands to this platform's path separator. */
   readonly pathSeparator?: true
+  /**
+   * Fields whose text then expands `$NAME` and `${NAME}`, and `%NAME%` on Windows, from the environment with the
+   * variables Gemini CLI treats as sensitive left out, an unset one as empty text (`gemini-environment.ts`).
+   */
+  readonly redactedEnvironmentIn?: readonly PartField[]
+  /** Whether `env` entries that change how the program loads (`NODE_OPTIONS`, `LD_PRELOAD`, …) are dropped (`gemini-environment.ts`). */
+  readonly dropsLoaderVariables?: true
   /** Variables set in the process environment of what the part starts, after its own configured `env`. */
   readonly exports: readonly PluginVariable[]
   /** `CLAUDE_PLUGIN_OPTION_<KEY>` is exported for each user-config option. */
@@ -195,8 +202,10 @@ export const PLUGIN_ENVIRONMENT: Readonly<Record<EnvironmentDialect, Readonly<Pa
     'hook-command': { fields: ['command', 'args'], resolves: CLAUDE_PATHS, exports: CLAUDE_EXPORTS, options: true, userConfig: ['command', 'args'], runs: true, source: CLAUDE_REFERENCE },
   },
   'gemini-cli': {
-    'mcp-stdio': { fields: ['command', 'args', 'env', 'cwd'], resolves: GEMINI_PATHS, pathSeparator: true, exports: [], runs: true, source: GEMINI_VARIABLES },
-    'mcp-remote': { fields: ['url', 'headers'], resolves: GEMINI_PATHS, pathSeparator: true, exports: [], runs: true, source: GEMINI_VARIABLES },
+    // Then `env` reads the environment, sensitive variables redacted, and loader variables in it are dropped
+    // (https://geminicli.com/docs/tools/mcp-server/#environment-variable-expansion); Gemini CLI's code reads `headers` the same way.
+    'mcp-stdio': { fields: ['command', 'args', 'env', 'cwd'], resolves: GEMINI_PATHS, pathSeparator: true, redactedEnvironmentIn: ['env'], dropsLoaderVariables: true, exports: [], runs: true, source: GEMINI_VARIABLES },
+    'mcp-remote': { fields: ['url', 'headers'], resolves: GEMINI_PATHS, pathSeparator: true, redactedEnvironmentIn: ['headers'], exports: [], runs: true, source: GEMINI_VARIABLES },
     'hook-command': { ...NOT_RUN, source: 'https://geminicli.com/docs/extensions/reference/#hooks' },
   },
   opencode: {

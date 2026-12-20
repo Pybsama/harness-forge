@@ -966,6 +966,7 @@ function addMcp(reader: LayoutReader, codex: boolean, push: (component: McpCompo
     const env = stringRecord(raw['env'])
     const headers = stringRecord(raw['headers'])
     const cwd = stringField(raw, 'cwd')
+    const tools = reader.contract.id === 'gemini-cli' ? geminiToolLists(raw) : {}
     push({
       id,
       kind: 'mcp',
@@ -981,9 +982,23 @@ function addMcp(reader: LayoutReader, codex: boolean, push: (component: McpCompo
       ...(cwd !== undefined ? { cwd } : {}),
       ...(url !== undefined ? { url } : {}),
       ...(headers !== undefined ? { headers } : {}),
+      ...tools,
       ...(notStarted !== undefined ? { notStarted } : {}),
     })
   }
+}
+
+/**
+ * A Gemini CLI server's `includeTools` and `excludeTools`, as the allowlist and denylist Harness Forge applies to every
+ * server: "only the tools listed here will be available from this server", and "`excludeTools` takes precedence over
+ * `includeTools`" (https://geminicli.com/docs/tools/mcp-server/#configuration-properties). An `includeTools` entry may
+ * name a tool with arguments, `name(…)`, which Gemini CLI matches by the name (`isEnabled`, packages/core/src/tools/mcp-client.ts).
+ */
+function geminiToolLists(server: Record<string, unknown>): Pick<McpComponent, 'enabledTools' | 'disabledTools'> {
+  const names = (value: unknown): string[] | undefined => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined
+  const include = names(server['includeTools'])?.map(tool => tool.replace(/\(.*$/su, ''))
+  const exclude = names(server['excludeTools']) ?? []
+  return { ...(include !== undefined ? { enabledTools: include } : {}), ...(exclude.length > 0 ? { disabledTools: exclude } : {}) }
 }
 
 /** Gemini CLI uses `httpUrl` for Streamable HTTP and `url` for SSE: https://geminicli.com/docs/tools/mcp-server/ */

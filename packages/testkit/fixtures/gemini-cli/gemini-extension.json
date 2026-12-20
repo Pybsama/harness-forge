@@ -6,6 +6,11 @@
       "command": "node",
       "args": ["${extensionPath}${/}mcp${/}server.mjs"],
       "env": { "E2E_MCP_LOG": "${workspacePath}${/}gemini-echo.jsonl" }
+    },
+    "gemini-hidden": {
+      "command": "node",
+      "args": ["${extensionPath}${/}mcp${/}server.mjs"],
+      "excludeTools": ["echo"]
     }
   }
 }

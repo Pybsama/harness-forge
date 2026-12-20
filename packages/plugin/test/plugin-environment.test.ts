@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import type { McpComponent } from '@kirkchinese/harness-forge-core'
 import { mcpClientConfig } from '../src/mcp/mount.js'
+import { expandGeminiEnvironment, redactedEnvironment } from '../src/shared/gemini-environment.js'
 import { HandlerRunner } from '../src/hooks/runner.js'
 import type { ForeignShell } from '../src/hooks/shell.js'
 import { renderBody } from '../src/shared/render.js'
@@ -65,6 +66,11 @@ function expected(contract: PartContract, variable: PluginVariable, at: ReturnTy
   return ''
 }
 
+/** What a field's text becomes where Gemini CLI then reads the environment (`redactedEnvironmentIn`). */
+function viaEnvironment(contract: PartContract, field: 'env' | 'headers', text: string): string {
+  return contract.redactedEnvironmentIn?.includes(field) === true ? expandGeminiEnvironment(text, redactedEnvironment(process.env)) : text
+}
+
 /** The table's own variables among an environment's names. */
 function ownNames(env: Readonly<Record<string, unknown>>): string[] {
   return Object.keys(env).filter(name => (VARIABLES as string[]).includes(name)).sort()
@@ -120,14 +126,14 @@ describe('the runtime environment contract', () => {
       if (kind === 'mcp-stdio') {
         const config = mcpClientConfig(mcp({ transport: 'stdio', command: 'node', args: contract.resolves.includes(variable) ? [reference] : [], env: { PROBE: reference }, cwd: '.' }), 'demo', { ...at, dialect })
         if (contract.resolves.includes(variable)) expect((config['args'] as string[])[0]).toBe(expected(contract, variable, at))
-        expect((config['env'] as Record<string, string>)['PROBE']).toBe(contract.fields.includes('env') ? expected(contract, variable, at) : reference)
+        expect((config['env'] as Record<string, string>)['PROBE']).toBe(contract.fields.includes('env') ? viaEnvironment(contract, 'env', expected(contract, variable, at)) : reference)
         const { PROBE: _probe, ...exported } = config['env'] as Record<string, string>
         expect(ownNames(exported)).toEqual([...contract.exports].sort())
         for (const name of contract.exports) expect(exported[name]).toBe(variableValue(name, at))
       } else if (kind === 'mcp-remote') {
         const config = mcpClientConfig(mcp({ transport: 'streamable-http', url: `https://example.com/${reference}`, headers: { Probe: reference } }), 'demo', { ...at, dialect })
         expect(config['url']).toBe(`https://example.com/${contract.fields.includes('url') ? expected(contract, variable, at) : reference}`)
-        expect((config['headers'] as Record<string, string>)['Probe']).toBe(contract.fields.includes('headers') ? expected(contract, variable, at) : reference)
+        expect((config['headers'] as Record<string, string>)['Probe']).toBe(contract.fields.includes('headers') ? viaEnvironment(contract, 'headers', expected(contract, variable, at)) : reference)
       } else if (kind === 'hook-command') {
         const shell = recordingShell()
         const runner = new HandlerRunner({ get: () => undefined } as unknown as Context, shell)

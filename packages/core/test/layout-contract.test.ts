@@ -245,6 +245,24 @@ describe('Gemini CLI extensions', () => {
     for (const gap of gaps) expect(gap.detail).toContain('Gemini')
   })
 
+  it('keeps a server\'s includeTools and excludeTools as its tool lists, a tool written with arguments matched by its name', () => {
+    const scanned = scanRoot(plugin({
+      'gemini-extension.json': {
+        name: 'lists',
+        mcpServers: {
+          some: { command: 'node', includeTools: ['search', 'fetch(url)', 7], excludeTools: ['delete'] },
+          none: { command: 'node', includeTools: [] },
+          all: { command: 'node' },
+        },
+      },
+    }), 'gemini-cli')
+    expect(servers(scanned).map(server => [server.name, server.enabledTools, server.disabledTools])).toEqual([
+      ['some', ['search', 'fetch'], ['delete']],
+      ['none', [], undefined],
+      ['all', undefined, undefined],
+    ])
+  })
+
   it('reports default context only when it exists and no contextFileName overrides it', () => {
     const scanned = scanRoot(plugin({ 'gemini-extension.json': { name: 'sample' }, 'GEMINI.md': 'Context' }))
     expect(scanned.components).toMatchObject([{ kind: 'other', path: 'GEMINI.md' }])

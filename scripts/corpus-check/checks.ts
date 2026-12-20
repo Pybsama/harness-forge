@@ -285,6 +285,8 @@ export interface VariableContract {
   readonly environment?: boolean
   /** Gemini CLI: https://geminicli.com/docs/extensions/reference/#variables */
   readonly pathSeparator?: boolean
+  /** Fields that then read `$NAME` and `${NAME}` from the environment, sensitive variables redacted (Gemini CLI's `env` and `headers`). */
+  readonly redactedEnvironmentIn?: readonly string[]
 }
 
 /** Harness → part kind → contract: the runtime table (`PLUGIN_ENVIRONMENT`) of the build being checked. */
@@ -386,7 +388,7 @@ export function unknownVariables(texts: readonly PartText[], source: string, tab
       const owners = Object.keys(table).filter(other => other !== own && table[other]?.[text.kind]?.resolves.includes(ref.name) === true)
       if (owners.length > 0) {
         note(`other:${ref.name}`, 'other-dialect', 'fail', text.file, `${reference} is resolved by ${owners.join(', ')} ${text.kind} parts, not ${own}'s`)
-      } else if (contract.environment !== true) {
+      } else if (contract.environment !== true && contract.redactedEnvironmentIn?.includes(text.field) !== true) {
         note(`kept:${ref.name}`, 'kept-literal', 'info', text.file, `${reference} is kept as written: ${own} ${text.kind} reads no environment`)
       } else {
         note(`env:${ref.name}`, 'env', 'info', text.file, `${reference}${ref.fallback ? ' (with a default)' : ''} is read from the environment`)

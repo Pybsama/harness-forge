@@ -273,7 +273,7 @@ export const checks: readonly Check[] = [
         task: 'Load the Gemini word and echo ping.',
         cwd,
         preload: [root],
-        policy: steps(call('skill', { name: 'gemini-word' }), call(tool, { text: 'ping' })),
+        policy: steps(call('skill', { name: 'gemini-word' }), call(tool, { text: 'ping' }), call('mcp__gemini-hidden__echo', { text: 'hidden' })),
       })
       const [loaded] = toolResults(session.events, 'skill')
       assert(loaded?.ok === true && loaded.text.includes('GEMINI-BODY-55a9'), `the Gemini skill did not load: ${loaded?.text ?? 'no skill call'}`)
@@ -281,7 +281,10 @@ export const checks: readonly Check[] = [
       const [echoed] = toolResults(session.events, tool)
       assert(echoed?.ok === true && echoed.text.includes('MCP-ECHO:ping'), `the Gemini MCP call failed: ${echoed?.text ?? 'no call'}`)
       assert(readFileSync(join(cwd, 'gemini-echo.jsonl'), 'utf8').includes('ping'), 'the server did not log in the workspace')
-      return 'Gemini CLI extension detected, skill loaded and MCP paths resolved'
+      // `excludeTools` keeps a tool from running, whether or not the server's route lists it.
+      const [hidden] = toolResults(session.events, 'mcp__gemini-hidden__echo')
+      assert(hidden?.ok !== true && !(hidden?.text ?? '').includes('MCP-ECHO:'), `a tool the extension excludes ran: ${hidden?.text ?? 'no call'}`)
+      return 'Gemini CLI extension detected, skill loaded, MCP paths resolved and an excluded tool refused'
     },
   },
   {
